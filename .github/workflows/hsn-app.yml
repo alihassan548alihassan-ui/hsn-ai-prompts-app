@@ -34,16 +34,18 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
+      - name: Build & Rename APK
         if: github.event_name != 'schedule'
-        run: gradle assembleDebug --no-daemon
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/HSN-AI-Prompts.apk
 
       - name: Upload APK Artifact
         if: github.event_name != 'schedule'
         uses: actions/upload-artifact@v4
         with:
           name: HSN-AI-Prompts-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/HSN-AI-Prompts.apk
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -67,3 +69,4 @@ jobs:
           git config --local user.name "GitHub Action"
           git add -f .github/last_post.txt
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update last notified post" && git push)
+          
