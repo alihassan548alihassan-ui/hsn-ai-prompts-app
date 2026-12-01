@@ -11,14 +11,14 @@ REFRESH_TOKEN = os.environ["BLOGGER_REFRESH_TOKEN"].strip()
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
 
 TOPICS = [
-    "3D Pixar-style viral character portrait with neon cyberpunk lighting",
-    "Ultra-realistic luxury supercar cinematic night street photography",
-    "8K hyper-detailed Islamic geometric & futuristic architecture concept",
-    "Viral social media 3D miniature world inside a glowing glass sphere",
-    "Cinematic action hero portrait in rain with dramatic golden rim light",
-    "Aesthetic dark moody anime wallpaper with glowing orange and black tones",
-    "Photorealistic product photography for luxury perfume with water splash",
-    "Futuristic AI gaming setup room with neon orange LED ambiance"
+    "1970s retro gangster pinstripe suit portrait leaning on vintage muscle car at night",
+    "Luxury dark monochrome emerald green fashion studio portrait with dramatic rim light",
+    "Cinematic action hero portrait standing in rain at night with golden street light",
+    "Ultra-realistic luxury supercar driver portrait in tailored suit with moody night bokeh",
+    "8K cinematic urban streetwear portrait on neon-lit rooftop at dusk",
+    "Royal vintage blazer fashion editorial portrait with warm sunset window shadows",
+    "Cyberpunk futuristic leather jacket portrait with glowing orange and teal city lights",
+    "Classic black suit luxury mansion entrance portrait with dramatic moody lighting"
 ]
 
 
@@ -33,9 +33,7 @@ def get_blogger_access_token():
         },
         timeout=30,
     )
-    if not resp.ok:
-        print("OAuth token error:", resp.status_code, resp.text)
-        resp.raise_for_status()
+    resp.raise_for_status()
     return resp.json()["access_token"]
 
 
@@ -58,24 +56,22 @@ def get_candidate_models():
 def generate_prompt_post():
     topic = random.choice(TOPICS)
     system_instruction = (
-        "You are an expert AI prompt engineer for the website 'HSN AI Prompts'. "
-        "Create a viral, high-demand AI image generation prompt post. "
+        "You are an expert AI photo prompt writer for 'HSN AI Prompts'. "
+        "Create a viral face-swap / identity-preserving photo editing prompt. "
         "Return ONLY valid JSON with keys: "
-        "'title' (catchy SEO blog post title), "
-        "'category' (one label like 3D Art, Cinematic, Gaming, Wallpaper, Luxury), "
-        "'prompt' (detailed, ready-to-copy Midjourney/Flux/Gemini image prompt, 50-80 words), "
-        "'image_query' (short 6-10 word English visual description for thumbnail preview), "
-        "'tips' (2 short sentences explaining how to customize the prompt for best results)."
+        "'title' (catchy uppercase-style SEO title, 5-8 words), "
+        "'scene_prompt' (detailed 60-90 word cinematic portrait scene description matching the topic, specifying outfit, pose, lighting, camera lens, and mood), "
+        "'negative_prompt' (comma-separated negative keywords like CGI appearance, artificial HDR, deformed hands, wrong face, cartoon, watermark), "
+        "'image_query' (8-12 word English visual prompt for generating the vertical portrait preview image)."
     )
     payload = {
-        "contents": [{"parts": [{"text": f"{system_instruction}\n\nTopic idea: {topic}"}]}],
+        "contents": [{"parts": [{"text": f"{system_instruction}\n\nTopic: {topic}"}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
     }
     for model_name in get_candidate_models():
         url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
         resp = requests.post(url, json=payload, timeout=60)
         if resp.ok:
-            print("Success with model:", model_name)
             raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(raw_text)
     raise RuntimeError("No working Gemini model found.")
@@ -84,27 +80,23 @@ def generate_prompt_post():
 def build_post_html(data):
     encoded_q = urllib.parse.quote(data["image_query"])
     seed = random.randint(100, 99999)
-    image_url = f"https://image.pollinations.ai/prompt/{encoded_q}?width=1024&height=576&nologo=true&seed={seed}"
-    prompt_escaped = data["prompt"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return f"""
-<div style="font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #f5f5f5; background: #111111; border: 1px solid #ff6b00; border-radius: 12px; padding: 18px; max-width: 100%; box-sizing: border-box;">
-  <div style="text-align: center; margin-bottom: 16px;">
-    <img src="{image_url}" alt="{data['title']}" style="width: 100%; max-height: 480px; object-fit: cover; border-radius: 10px; border: 1px solid #333;" />
-  </div>
-  <h2 style="color: #ff6b00; font-size: 20px; margin: 0 0 10px 0;">AI Image Prompt</h2>
-  <p style="color: #cccccc; font-size: 14px; margin: 0 0 12px 0;">Copy the prompt below and paste it into Gemini, Midjourney, Flux, or Leonardo AI:</p>
-  <div id="hsnPromptBox" style="background: #1c1c1c; border-left: 4px solid #ff6b00; color: #ffffff; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 14px; line-height: 1.6; user-select: all; margin-bottom: 12px;">
-    {prompt_escaped}
-  </div>
-  <button onclick="navigator.clipboard.writeText(document.getElementById('hsnPromptBox').innerText); this.innerText='Copied!'; setTimeout(()=>this.innerText='Copy Prompt', 2000);" style="background: #ff6b00; color: #000000; font-weight: bold; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px;">
-    Copy Prompt
-  </button>
-  <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid #2a2a2a;">
-    <h3 style="color: #ff6b00; font-size: 16px; margin: 0 0 6px 0;">Customization Tip</h3>
-    <p style="color: #d0d0d0; font-size: 14px; line-height: 1.6; margin: 0;">{data['tips']}</p>
-  </div>
-</div>
-"""
+    image_url = f"https://image.pollinations.ai/prompt/{encoded_q}?width=1024&height=1280&nologo=true&seed={seed}"
+
+    face_lock = (
+        "Edit the uploaded photo. This is the same real person. Keep the face 100% identical "
+        "to the uploaded photo: same face shape, eyes, nose, lips, jawline, skin tone, hair, "
+        "and natural marks. Do not change the face or make them look like anyone else. "
+        "Preserve identity completely."
+    )
+
+    return (
+        f'<div class="separator" style="clear: both; text-align: center;">'
+        f'<img src="{image_url}" alt="{data["title"]}" />'
+        f'</div>'
+        f'<p>{face_lock}</p>'
+        f'<p>{data["scene_prompt"]}</p>'
+        f'<p>Negative Prompt:<br />{data["negative_prompt"]}</p>'
+    )
 
 
 def publish_to_blogger(access_token, data, html_content):
@@ -115,12 +107,10 @@ def publish_to_blogger(access_token, data, html_content):
         "blog": {"id": BLOG_ID},
         "title": data["title"],
         "content": html_content,
-        "labels": ["AI Prompts", data.get("category", "Featured")],
+        "labels": ["AI Photo", "Trending"],
     }
     resp = requests.post(url, headers=headers, json=post_body, timeout=30)
-    if not resp.ok:
-        print("Blogger API error:", resp.status_code, resp.text)
-        resp.raise_for_status()
+    resp.raise_for_status()
     return resp.json().get("url")
 
 
@@ -130,3 +120,4 @@ if __name__ == "__main__":
     html = build_post_html(post_data)
     live_url = publish_to_blogger(token, post_data, html)
     print("Published successfully:", live_url)
+    
