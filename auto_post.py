@@ -31,8 +31,30 @@ def get_blogger_access_token():
     return creds.token
 
 
+def get_working_gemini_model():
+    list_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}"
+    resp = requests.get(list_url, timeout=30)
+    resp.raise_for_status()
+    models = resp.json().get("models", [])
+    valid = [
+        m["name"]
+        for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+        and "gemini" in m["name"]
+        and "embedding" not in m["name"]
+        and "vision" not in m["name"]
+    ]
+    for m in valid:
+        if "flash" in m:
+            return m
+    return valid[0]
+
+
 def generate_prompt_post():
     topic = random.choice(TOPICS)
+    model_name = get_working_gemini_model()
+    print("Using Gemini model:", model_name)
+
     system_instruction = (
         "You are an expert AI prompt engineer for the website 'HSN AI Prompts'. "
         "Create a viral, high-demand AI image generation prompt post. "
@@ -44,7 +66,7 @@ def generate_prompt_post():
         "'tips' (2 short sentences explaining how to customize the prompt for best results)."
     )
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
     payload = {
         "contents": [{"parts": [{"text": f"{system_instruction}\n\nTopic idea: {topic}"}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
