@@ -44,7 +44,7 @@ def generate_prompt_post():
         "'tips' (2 short sentences explaining how to customize the prompt for best results)."
     )
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
     payload = {
         "contents": [{"parts": [{"text": f"{system_instruction}\n\nTopic idea: {topic}"}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
@@ -110,3 +110,4 @@ if __name__ == "__main__":
     html = build_post_html(post_data)
     live_url = publish_to_blogger(token, post_data, html)
     print("Published successfully:", live_url)
+    
