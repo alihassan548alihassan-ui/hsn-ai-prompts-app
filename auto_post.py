@@ -39,7 +39,7 @@ def get_blogger_access_token():
 
 def get_candidate_models():
     list_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}"
-    resp = requests.get(list_url, timeout=30)
+    resp = requests.get(list_url, timeout=25)
     resp.raise_for_status()
     models = resp.json().get("models", [])
     skip = ("embedding", "vision", "aqa", "imagen", "veo", "tts", "robotics", "computer-use")
@@ -50,7 +50,10 @@ def get_candidate_models():
         and "gemini" in m["name"]
         and not any(s in m["name"] for s in skip)
     ]
-    return [m for m in valid if "flash" in m] + [m for m in valid if "flash" not in m]
+    lite = [m for m in valid if "flash-lite" in m]
+    flash = [m for m in valid if "flash" in m and "flash-lite" not in m]
+    other = [m for m in valid if "flash" not in m]
+    return lite + flash + other
 
 
 def generate_prompt_post():
@@ -70,11 +73,16 @@ def generate_prompt_post():
     }
     for model_name in get_candidate_models():
         url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
-        resp = requests.post(url, json=payload, timeout=60)
-        if resp.ok:
-            raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-            return json.loads(raw_text)
-    raise RuntimeError("No working Gemini model found.")
+        try:
+            resp = requests.post(url, json=payload, timeout=25)
+            if resp.ok:
+                print("Success with model:", model_name)
+                raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                return json.loads(raw_text)
+            print(f"Skipping {model_name} ({resp.status_code})")
+        except requests.RequestException as e:
+            print(f"Timeout/error on {model_name}: {e}")
+    raise RuntimeError("No working Gemini model responded in time.")
 
 
 def build_post_html(data):
