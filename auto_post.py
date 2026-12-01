@@ -3,12 +3,12 @@ import json
 import random
 import urllib.parse
 import requests
-from google.oauth2 import service_account
-from google.auth.transport.requests import Request
 
 BLOG_ID = "7025519475962044241"
+CLIENT_ID = "503317790299-2quvokt29iisgo9am9jiks5shch3qq8g.apps.googleusercontent.com"
+CLIENT_SECRET = os.environ["BLOGGER_CLIENT_SECRET"].strip()
+REFRESH_TOKEN = os.environ["BLOGGER_REFRESH_TOKEN"].strip()
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"].strip()
-SERVICE_ACCOUNT_INFO = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
 
 TOPICS = [
     "3D Pixar-style viral character portrait with neon cyberpunk lighting",
@@ -23,20 +23,26 @@ TOPICS = [
 
 
 def get_blogger_access_token():
-    creds = service_account.Credentials.from_service_account_info(
-        SERVICE_ACCOUNT_INFO,
-        scopes=["https://www.googleapis.com/auth/blogger"],
+    resp = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": CLIENT_ID,
+            "client_secret": CLIENT_SECRET,
+            "refresh_token": REFRESH_TOKEN,
+            "grant_type": "refresh_token",
+        },
+        timeout=30,
     )
-    creds.refresh(Request())
-    return creds.token
+    if not resp.ok:
+        print("OAuth token error:", resp.status_code, resp.text)
+        resp.raise_for_status()
+    return resp.json()["access_token"]
 
 
 def get_candidate_models():
     list_url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}"
     resp = requests.get(list_url, timeout=30)
-    if not resp.ok:
-        print("Models list error:", resp.status_code, resp.text)
-        resp.raise_for_status()
+    resp.raise_for_status()
     models = resp.json().get("models", [])
     skip = ("embedding", "vision", "aqa", "imagen", "veo", "tts", "robotics", "computer-use")
     valid = [
@@ -46,9 +52,7 @@ def get_candidate_models():
         and "gemini" in m["name"]
         and not any(s in m["name"] for s in skip)
     ]
-    flash_models = [m for m in valid if "flash" in m]
-    other_models = [m for m in valid if "flash" not in m]
-    return flash_models + other_models
+    return [m for m in valid if "flash" in m] + [m for m in valid if "flash" not in m]
 
 
 def generate_prompt_post():
@@ -63,39 +67,25 @@ def generate_prompt_post():
         "'image_query' (short 6-10 word English visual description for thumbnail preview), "
         "'tips' (2 short sentences explaining how to customize the prompt for best results)."
     )
-
     payload = {
         "contents": [{"parts": [{"text": f"{system_instruction}\n\nTopic idea: {topic}"}]}],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
     }
-
-    candidates = get_candidate_models()
-    print("Available models:", candidates)
-
-    for model_name in candidates:
+    for model_name in get_candidate_models():
         url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
         resp = requests.post(url, json=payload, timeout=60)
         if resp.ok:
             print("Success with model:", model_name)
             raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(raw_text)
-        print(f"Skipping {model_name} ({resp.status_code}): {resp.text[:200]}")
-
-    raise RuntimeError("No working Gemini model found for this API key.")
+    raise RuntimeError("No working Gemini model found.")
 
 
 def build_post_html(data):
     encoded_q = urllib.parse.quote(data["image_query"])
     seed = random.randint(100, 99999)
     image_url = f"https://image.pollinations.ai/prompt/{encoded_q}?width=1024&height=576&nologo=true&seed={seed}"
-
-    prompt_escaped = (
-        data["prompt"]
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
-
+    prompt_escaped = data["prompt"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return f"""
 <div style="font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #f5f5f5; background: #111111; border: 1px solid #ff6b00; border-radius: 12px; padding: 18px; max-width: 100%; box-sizing: border-box;">
   <div style="text-align: center; margin-bottom: 16px;">
@@ -140,4 +130,3 @@ if __name__ == "__main__":
     html = build_post_html(post_data)
     live_url = publish_to_blogger(token, post_data, html)
     print("Published successfully:", live_url)
-    
