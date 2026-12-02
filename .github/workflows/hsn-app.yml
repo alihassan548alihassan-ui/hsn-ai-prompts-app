@@ -67,4 +67,3 @@ jobs:
           git config --local user.name "GitHub Action"
           git add -f .github/last_post.txt
           git diff --quiet && git diff --staged --quiet || (git commit -m "Update last notified post" && git push)
-          
