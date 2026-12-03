@@ -37,18 +37,48 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build & Rename APK
+      - name: Prepare Permanent Release Keystore
         if: github.event_name == 'workflow_dispatch'
+        env:
+          HSN_STORE_PASS: ${{ secrets.HSN_STORE_PASS }}
         run: |
-          gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/HSN-AI-Prompts.apk
+          if [ -z "$HSN_STORE_PASS" ]; then
+            echo "ERROR: HSN_STORE_PASS secret missing!"
+            exit 1
+          fi
+          if [ ! -f "app/hsn-release.jks" ]; then
+            keytool -genkeypair -v -keystore app/hsn-release.jks -alias hsnkey -keyalg RSA -keysize 2048 -validity 10000 -storepass "$HSN_STORE_PASS" -keypass "$HSN_STORE_PASS" -dname "CN=Ali Hassan, OU=HSN AI, O=HSN AI Prompts, L=Pakistan, ST=PK, C=PK"
+          fi
 
-      - name: Upload APK Artifact
+      - name: Build Signed Release APK & AAB
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          HSN_STORE_PASS: ${{ secrets.HSN_STORE_PASS }}
+        run: |
+          gradle assembleRelease bundleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/HSN-AI-Prompts-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab app/build/outputs/bundle/release/HSN-AI-Prompts-release.aab
+
+      - name: Upload Signed Release APK
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: HSN-AI-Prompts-APK
-          path: app/build/outputs/apk/debug/HSN-AI-Prompts.apk
+          name: HSN-Release-APK
+          path: app/build/outputs/apk/release/HSN-AI-Prompts-release.apk
+
+      - name: Upload Signed Release AAB
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HSN-Release-AAB
+          path: app/build/outputs/bundle/release/HSN-AI-Prompts-release.aab
+
+      - name: Upload Keystore Backup
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: HSN-Keystore-BACKUP
+          path: app/hsn-release.jks
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
