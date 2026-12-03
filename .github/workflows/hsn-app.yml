@@ -16,9 +16,13 @@ jobs:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Unzip App Project
+      - name: Unzip App Project (Manual Build)
         if: github.event_name == 'workflow_dispatch'
-        run: unzip -o HSN-AI-Prompts-READY.zip
+        run: unzip -o HSN-AI-Prompts-READY.zip -x ".github/last_post.txt"
+
+      - name: Extract Notify Scripts Only (Auto Schedule)
+        if: github.event_name != 'workflow_dispatch'
+        run: unzip -o HSN-AI-Prompts-READY.zip ".github/scripts/*"
 
       - name: Set up JDK 17
         if: github.event_name == 'workflow_dispatch'
@@ -67,7 +71,6 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add -f .github/last_post.txt || true
-          git add -f .github/scripts/last_post.txt || true
           if ! git diff --staged --quiet; then
             git commit -m "Update last notified post"
             git pull --rebase origin main || git pull --rebase
