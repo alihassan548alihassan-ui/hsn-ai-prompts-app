@@ -17,6 +17,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Unzip App Project
+        if: github.event_name == 'workflow_dispatch'
         run: unzip -o HSN-AI-Prompts-READY.zip
 
       - name: Set up JDK 17
@@ -65,5 +66,11 @@ jobs:
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add -f .github/last_post.txt
-          git diff --quiet && git diff --staged --quiet || (git commit -m "Update last notified post" && git push)
+          git add -f .github/last_post.txt || true
+          git add -f .github/scripts/last_post.txt || true
+          if ! git diff --staged --quiet; then
+            git commit -m "Update last notified post"
+            git pull --rebase origin main || git pull --rebase
+            git push
+          fi
+          
