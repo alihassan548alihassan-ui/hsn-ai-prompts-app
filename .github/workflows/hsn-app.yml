@@ -56,22 +56,23 @@ jobs:
           HSN_STORE_PASS: ${{ secrets.HSN_STORE_PASS }}
         run: |
           gradle assembleRelease bundleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/HSN-AI-Prompts-release.apk
-          cp app/build/outputs/bundle/release/app-release.aab app/build/outputs/bundle/release/HSN-AI-Prompts-release.aab
+          mkdir -p release_files
+          cp app/build/outputs/apk/release/*.apk release_files/HSN-AI-Prompts-release.apk
+          cp app/build/outputs/bundle/release/*.aab release_files/HSN-AI-Prompts-release.aab
 
       - name: Upload Signed Release APK
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: HSN-Release-APK
-          path: app/build/outputs/apk/release/HSN-AI-Prompts-release.apk
+          path: release_files/HSN-AI-Prompts-release.apk
 
       - name: Upload Signed Release AAB
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: HSN-Release-AAB
-          path: app/build/outputs/bundle/release/HSN-AI-Prompts-release.aab
+          path: release_files/HSN-AI-Prompts-release.aab
 
       - name: Upload Keystore Backup
         if: github.event_name == 'workflow_dispatch'
